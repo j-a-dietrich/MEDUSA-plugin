@@ -51,7 +51,7 @@ df.to_csv("matches.csv", index=False)
 ```
 
 - One row per pair with `score > threshold` and at least one shared fragment: `query_idx`, `ref_idx` (list positions), `score`, `match_mz` and `match_score` of the top `top_X` fragments, `certainty_score`, `match_substructure` (`None` where the library has no substructure for that fragment).
-- Matching takes roughly 0.05 s per query against the full WFSR library.
+- Matching takes a few milliseconds per query against the full WFSR library (the first call also compiles the scoring and packs the references, ~1 s); loading the library and SubLib takes longer, so reuse one matcher for many queries.
 - `symmetric=True` skips pairs with equal indices, for matching a list against itself.
 - Every matched reference `spectrum_id` must be in the SubLib, or you get a `KeyError`.
 

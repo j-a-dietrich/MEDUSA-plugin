@@ -41,7 +41,18 @@ Normalize intensities consistently (e.g. to the base peak) before comparing spec
 
 ### Many comparisons
 
-`score_spectra` extracts the peaks on every call. For matrices or library searches, prepare each spectrum once:
+`score_spectra` extracts the peaks on every call. For a library search, pack the library once and score each query against all of it in one compiled, parallel call (much faster than a Python loop over pairs):
+
+```python
+from NapkinSimilarity import prepare_library, prepare_spectrum, score_against_library, score_prepared
+
+library = prepare_library([prepare_spectrum(s) for s in references])
+scores, certainty, n_peak_matches = score_against_library(prepare_spectrum(query), library, ppm=10)
+hits = scores.argsort()[::-1][:10]
+# matched fragments of one hit: score_prepared(prepare_spectrum(query), prepare_spectrum(references[k]))
+```
+
+For matrices, prepare each spectrum once:
 
 ```python
 import numpy as np
