@@ -106,19 +106,54 @@ mass_fps = {fid: probs >= 0.5 for fid, probs in mass_probs.items()}
 
 ## Toxicity predictions with MLinvitroTox (CSI fingerprints only)
 
-MLinvitroTox predicts activity in ~490 ToxCast/Tox21 assays from SIRIUS/CSI fingerprints. It needs the `.itox` model and the CSI bit definitions (`csi_version.csv`, column `absoluteIndex`); `pip install MLinvitroTox toml` if it is not installed.
+MLinvitroTox predicts activity in 300 ToxCast/Tox21 assays from SIRIUS/CSI fingerprints. It needs the `.itox` model (`models_v3.itox`, [Zenodo](https://zenodo.org/records/23262638)) and the CSI bit definitions (`csi_version.csv`, column `absoluteIndex`); `pip install MLinvitroTox toml` if it is not installed.
+
+MLinvitroTox 0.3.5, the latest release, cannot load `models_v3.itox` with `Model().load()`: the v3 archive uses different file and folder names, so it fails with `There is no item named 'training_true-fps.parquet'`. Load it with this function instead. It also loads the older `mlinvitrotox_model.itox` (490 assays):
 
 ```python
+import zipfile
+from pathlib import Path
+
 import numpy as np, pandas as pd
 from mlinvitrotox.utils.model import Model
 
-tox = Model()
-tox.load("mlinvitrotox_model.itox")
-bits = [str(i).zfill(4) for i in pd.read_csv("csi_version.csv", sep="\t")["absoluteIndex"]]
+
+def load_itox(path):
+    """Load an MLinvitroTox .itox model, in the layout of MLinvitroTox 0.3.5 or in the v3 layout."""
+    path = Path(path)
+    zf = zipfile.ZipFile(path)
+    if "training_true-fps.parquet" in zf.namelist():  # old layout: the package reads it itself
+        zf.close()
+        model = Model()
+        model.load(path)
+        return model
+
+    # v3: classifiers in class/<aeid>/FS_RandomForest/, true fingerprints in ToxCast_True_FPS.csv
+    def get_path(sub_path):
+        name = Path(sub_path).as_posix().replace("Feature_Selection_RandomForestClassifier", "FS_RandomForest")
+        try:
+            return zf.open(name)
+        except KeyError as e:
+            raise FileNotFoundError(e)
+
+    model = Model(target_variable="class", ml_algorithm="")
+    model.model_path, model.get_path = path, get_path
+    truefps = pd.read_csv(get_path("ToxCast_True_FPS.csv"))
+    bits = [c for c in truefps.columns if c.isdigit()]
+    model.df_truefps = truefps[["DTXSID"] + bits].astype({b: int for b in bits})
+    model.df_assay_info = pd.read_csv(get_path("selected_aeids.csv")).astype({"aeid": str})
+    model.df_metrics = pd.read_csv(get_path("modeltraining_metrics.csv")).astype({"aeid": int}).sort_values("aeid")
+    return model
+
+
+tox = load_itox("models_v3.itox")
+csi_bits = pd.read_csv("csi_version.csv", sep="\t")["absoluteIndex"].astype(int)
+# training bits are named "21" in v3 and "0021" in the old model: match them by number
 train_cols = [c for c in tox.df_truefps.columns if c != "DTXSID"]
 
-fps = pd.DataFrame(np.array([p >= 0.5 for p in mass_probs.values()]).astype(int), columns=bits)
-fps = fps.reindex(columns=train_cols, fill_value=0)       # column order of the training data
+fps = pd.DataFrame(np.array([p >= 0.5 for p in mass_probs.values()]).astype(int), columns=csi_bits)
+fps = fps.reindex(columns=[int(c) for c in train_cols], fill_value=0)   # column order of the training data
+fps.columns = train_cols
 fps.index = [str(fid) for fid in mass_probs]
 
 pred = tox.predict(fps)    # one row per feature x assay: aeid, chem_id, prediction, probability, MechanisticTarget, ...

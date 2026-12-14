@@ -10,7 +10,6 @@ A skill set that lets AI agents run nontarget screening of MS/MS data with the M
 
 | Skill | Tool | Use it to |
 |---|---|---|
-| [`medusa`](skills/medusa/SKILL.md) | [MEDUSA](https://github.com/j-a-dietrich/MEDUSA) | run the whole workflow on a sample and get one prioritized feature table |
 | [`spectral-alerts`](skills/spectral-alerts/SKILL.md) | [SpectralAlertViewer](https://github.com/j-a-dietrich/SpectralAlertViewer) | screen MS/MS spectra for fragmentation patterns of pesticide and contaminant substructures |
 | [`evosub`](skills/evosub/SKILL.md) | [EvoSub](https://github.com/j-a-dietrich/EvoSub) | mine a new MS/MS pattern (alert) for any substructure from an annotated library |
 | [`sublibmatching`](skills/sublibmatching/SKILL.md) | [SubLibMatching](https://github.com/j-a-dietrich/SubLibMatching) | library matching that shows which substructure a query shares with the reference |
@@ -43,7 +42,6 @@ Copy or link the `skills/` folders into the skills directory of your agent. The 
 
 Prompts that trigger the skills:
 
-- "Here is `tomato_200ppb.mgf`. Which features could be pesticides, and how toxic might they be?" → `medusa`
 - "Does this spectrum look like an organophosphate?" (with a pasted peak list and precursor m/z) → `spectral-alerts`
 - "Find an MS/MS pattern for triazines in `WFSR-LIBRARY.mgf` and screen my sample with it." → `evosub`, then `spectral-alerts`
 - "Match my unknowns against the WFSR library and tell me what substructures they share with the hits." → `sublibmatching`
